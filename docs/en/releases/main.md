@@ -112,6 +112,9 @@ Please continue reading for [upgrade instructions](#upgrade-guide).
   [EKF2_SEL_IMU_RAT](../advanced_config/parameter_reference.md#EKF2_SEL_IMU_RAT), [EKF2_SEL_IMU_ANG](../advanced_config/parameter_reference.md#EKF2_SEL_IMU_ANG), [EKF2_SEL_IMU_ACC](../advanced_config/parameter_reference.md#EKF2_SEL_IMU_ACC) and [EKF2_SEL_IMU_VEL](../advanced_config/parameter_reference.md#EKF2_SEL_IMU_VEL) now compare each IMU with the mean of the other IMUs instead of the mean of all IMUs, so the same value detects the same sensor error whatever the number of IMUs.
   The defaults are multiplied by 1.5, which keeps the behaviour with three IMUs.
   Saved values are not migrated: multiply a tuned value by 2 with two IMUs, 1.5 with three and 1.33 with four to keep the previous behaviour.
+- **Arming without a rally point is denied again when [RTL_TYPE](../advanced_config/parameter_reference.md#RTL_TYPE) is `5`.**
+  PX4 v1.18 only warned.
+  The new [COM_ARM_RTL_REQ](../advanced_config/parameter_reference.md#COM_ARM_RTL_REQ) sets the behaviour: `1` (the default) denies arming, `0` only warns as v1.18 did.
 
 ## Other changes
 
@@ -143,6 +146,7 @@ Please continue reading for [upgrade instructions](#upgrade-guide).
 - [Syro V6X](../flight_controller/syro_v6x.md): new FMUv6X-based flight controller (STM32H753) with two ICM-45686 IMUs, a BMI088 IMU, two BMP581 barometers and a BMM350 magnetometer. ([PX4-Autopilot#29784](https://github.com/PX4/PX4-Autopilot/pull/29784))
 - [NXP MR-NavQ95](../flight_controller/nxp_mr_navq95.md): new i.MX 95 flight controller with PX4 on the Cortex-M7 core and Linux on the Cortex-A55 cores. ([PX4-Autopilot#29055](https://github.com/PX4/PX4-Autopilot/pull/29055))
 - [Avian Automata 305AP](../flight_controller/avianautomata_305ap.md): new STM32H743 flight controller with two IMU slots, two CAN buses and eight DShot outputs. ([PX4-Autopilot#29689](https://github.com/PX4/PX4-Autopilot/pull/29689))
+- [Droneer X6](../flight_controller/droneer_x6.md): Pixhawk FMUv6X-based flight controller (STM32H753) with triple ICM-45686 IMUs, dual ICP-20100 barometers, and an RM3100 compass. ([PX4-Autopilot#27745](https://github.com/PX4/PX4-Autopilot/pull/27745))
 
 ### Common
 
@@ -179,6 +183,9 @@ Please continue reading for [upgrade instructions](#upgrade-guide).
 - [Secure boot](../advanced_config/bootloader_secure_boot.md#multi-part-signed-images) now supports applications that can boot securely from SD card or eMMC. ([PX4-Autopilot#28228](https://github.com/PX4/PX4-Autopilot/pull/28228))
 - [Motor failure detection](../config/motor_failure_detection.md) now compares a low-pass filtered current residual against a separate trip band and trigger time for the undercurrent and overcurrent directions, instead of one symmetric band on the instantaneous current, and the current model gains an offset term. See [Upgrading from PX4 v1.18](../config/motor_failure_detection.md#upgrading-from-px4-v1-18). ([PX4-Autopilot#27711](https://github.com/PX4/PX4-Autopilot/pull/27711), [PX4-Autopilot#27917](https://github.com/PX4/PX4-Autopilot/pull/27917))
 - For MC, arming check can detect [stuck motors](../config/safety.md#motor-not-spinning-after-arming) and disarm before takeoff. ([PX4-Autopilot#29436](https://github.com/PX4/PX4-Autopilot/pull/29436))
+- A missing rally point with [RTL_TYPE](../advanced_config/parameter_reference.md#RTL_TYPE) = `5` denies arming by default again.
+  Set [COM_ARM_RTL_REQ](../advanced_config/parameter_reference.md#COM_ARM_RTL_REQ) to `0` to only warn, as PX4 v1.18 did.
+  See the [Upgrade Guide](#upgrade-guide).
 
 ### Estimation
 
@@ -195,6 +202,7 @@ Please continue reading for [upgrade instructions](#upgrade-guide).
 ### Simulation
 
 - jMAVSim has been removed in favour of [SIH](../sim_sih/index.md) with the [Hawkeye](../sim_hawkeye/index.md) visualizer. See the [Upgrade Guide](#upgrade-guide).
+- SIH can simulate up to three IMUs, each with its own noise, to test IMU redundancy and failover: set [SIH_IMU_COUNT](../advanced_config/parameter_reference.md#SIH_IMU_COUNT) (default `1`). See [SIH > Multiple IMUs](../sim_sih/index.md#multiple-imus). ([PX4-Autopilot#30086](https://github.com/PX4/PX4-Autopilot/pull/30086))
 - Gazebo: the GNSS failure injection commands (`failure gps off`, `stuck` and `wrong`) now apply to the NavSat data published by the gz bridge, consistent with the other simulator paths. ([PX4-Autopilot#28398](https://github.com/PX4/PX4-Autopilot/pull/28398))
 
 ### Debug & Logging
@@ -236,6 +244,9 @@ Please continue reading for [upgrade instructions](#upgrade-guide).
 - After a [quad-chute](../config/safety.md#quad-chute-failsafe), Mission and VTOL Takeoff mode no longer command forward transitions and continue in multicopter mode. Before, a resumed mission commanded the next transition again, which also cleared the quad-chute, and with [COM_QC_ACT](../advanced_config/parameter_reference.md#COM_QC_ACT) set to Warning a quad-chute during a mission transition left the mission waiting at that item.
 - A [quad-chute](../config/safety.md#quad-chute-failsafe) commanded with `MAV_CMD_DO_VTOL_TRANSITION` (`param2` = 1) now only switches to multicopter mode, as it is not caused by a failure. It no longer executes [COM_QC_ACT](../advanced_config/parameter_reference.md#COM_QC_ACT) or requires a reboot before the next arming.
 - Standard VTOLs using pusher assist ([VT_FWD_THRUST_EN](../advanced_config/parameter_reference.md#VT_FWD_THRUST_EN)) now detect a pusher failure in multicopter mode, when the forward velocity stays well below its setpoint although the pusher assist throttle is above [VT_EF_THROT](../advanced_config/parameter_reference.md#VT_EF_THROT). A detected failure is handled as a [quad-chute](../config/safety.md#quad-chute-failsafe) that blocks front transitions until reboot. Setting [VT_EF_TIME](../advanced_config/parameter_reference.md#VT_EF_TIME) to 0 disables the detection and, in flight, allows front transitions again.
+- [Tailsitters](../frames_vtol/tailsitter.md) and [tiltrotors](../frames_vtol/tiltrotor.md) now restart the front transition when fixed-wing flight is requested during a [back-transition](../config_vtol/vtol_back_transition_tuning.md), as standard VTOLs already do.
+  Before, they switched to fixed-wing mode at once, even after the vehicle had slowed down or a tiltrotor had tilted its rotors back.
+  A tiltrotor still switches at once while its rotors are tilted at least as far forward as [VT_TILT_TRANS](../advanced_config/parameter_reference.md#VT_TILT_TRANS). ([PX4-Autopilot#29608](https://github.com/PX4/PX4-Autopilot/pull/29608), [PX4-Autopilot#29609](https://github.com/PX4/PX4-Autopilot/pull/29609))
 
 ### Fixed-wing
 
@@ -251,3 +262,7 @@ Please continue reading for [upgrade instructions](#upgrade-guide).
 - `rover_throttle_setpoint` is now `surface_vehicle_thrust_setpoint` ([SurfaceVehicleThrustSetpoint](../msg_docs/SurfaceVehicleThrustSetpoint.md)), and `SetpointConfig.TYPE_ROVER_THROTTLE_*` is now `TYPE_SURFACE_VEHICLE_THRUST_*`.
   The `throttle_body_x/y` and `speed_body_x/y` fields of the thrust and speed setpoints are now `x` and `y`, and the PX4 ROS 2 Interface Library rover setpoint types are now `SurfaceVehicle*SetpointType`.
   ROS 2 applications must publish to `/fmu/in/surface_vehicle_thrust_setpoint` instead of `/fmu/in/rover_throttle_setpoint`. ([PX4-Autopilot#29777](https://github.com/PX4/PX4-Autopilot/pull/29777))
+- PX4 now enforces the setpoint timeout that an [external mode](../ros2/px4_ros2_control_interface.md#failsafes-and-mode-requirements) sets with `timeout_ms` in [SetpointConfig](../msg_docs/SetpointConfig.md).
+  If the active mode stops sending setpoints for longer than that while the vehicle is armed and not landed, PX4 handles it like an unresponsive mode and triggers a failsafe, or falls back to the internal mode if the external mode replaces one.
+  The timeout could already be set in v1.18 but was not checked.
+  A mode that sets one now has to set it back to `0`, which disables the check, before it goes quiet while it stays selected, for example after it completes. ([PX4-Autopilot#29799](https://github.com/PX4/PX4-Autopilot/pull/29799))

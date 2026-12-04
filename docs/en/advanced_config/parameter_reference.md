@@ -28198,7 +28198,7 @@ Reboot | minValue | maxValue | increment | default | unit | Read-Only
 
 ## Commander
 
-<div class="param-group" style="--param-count: 76">
+<div class="param-group" style="--param-count: 77">
 
 <div class="param">
 
@@ -28516,6 +28516,26 @@ Has no effect if COM_ARMABLE is 0.
 Reboot | minValue | maxValue | increment | default | unit | Read-Only
 --- | --- | --- | --- | --- | --- | ---
 &check; |  |  |  | Disabled (0) |  | &nbsp;
+
+</div>
+
+<div class="param">
+
+### COM_ARM_RTL_REQ (`INT32`) {#COM_ARM_RTL_REQ}
+
+Require a Return destination to arm.
+
+Only used when RTL_TYPE is 5 (rally points only), where Return has no destination without a rally point. Set to 0 to only warn.
+
+
+**Values:**
+
+- `0`: Disabled
+- `1`: Enabled
+
+Reboot | minValue | maxValue | increment | default | unit | Read-Only
+--- | --- | --- | --- | --- | --- | ---
+&nbsp; |  |  |  | Enabled (1) |  | &nbsp;
 
 </div>
 
@@ -62002,7 +62022,7 @@ Reboot | minValue | maxValue | increment | default | unit | Read-Only
 
 ## Simulation In Hardware
 
-<div class="param-group" style="--param-count: 41">
+<div class="param-group" style="--param-count: 42">
 
 <div class="param">
 
@@ -62226,6 +62246,21 @@ and this parameter value is overridden at simulation startup.
 Reboot | minValue | maxValue | increment | default | unit | Read-Only
 --- | --- | --- | --- | --- | --- | ---
 &nbsp; | 0.0 |  |  | 2.0 | N | &nbsp;
+
+</div>
+
+<div class="param">
+
+### SIH_IMU_COUNT (`INT32`) {#SIH_IMU_COUNT}
+
+Number of simulated IMUs.
+
+Each IMU has its own noise. Failure injection instance 1 to 3 targets IMU 1 to 3.
+
+
+Reboot | minValue | maxValue | increment | default | unit | Read-Only
+--- | --- | --- | --- | --- | --- | ---
+&check; | 1 | 3 |  | 1 |  | &nbsp;
 
 </div>
 
