@@ -108,10 +108,16 @@ Please continue reading for [upgrade instructions](#upgrade-guide).
   `geofence_max_dist_triggered`, `geofence_max_alt_triggered`, `geofence_custom_fence_triggered` and `geofence_action` of [GeofenceResult](../msg_docs/GeofenceResult.md) are now `geofence_emer_max_dist_triggered`, `geofence_emer_max_alt_triggered`, `geofence_emer_custom_fence_triggered` and `geofence_emer_action`.
   They name the emergency geofence, next to the new `geofence_cont_*` fields of the contingency geofence.
   Log analysis that reads the old names must use the new ones.
-- **The EKF2 selector IMU fault thresholds now refer to the full sensor error.**
-  [EKF2_SEL_IMU_RAT](../advanced_config/parameter_reference.md#EKF2_SEL_IMU_RAT), [EKF2_SEL_IMU_ANG](../advanced_config/parameter_reference.md#EKF2_SEL_IMU_ANG), [EKF2_SEL_IMU_ACC](../advanced_config/parameter_reference.md#EKF2_SEL_IMU_ACC) and [EKF2_SEL_IMU_VEL](../advanced_config/parameter_reference.md#EKF2_SEL_IMU_VEL) now compare each IMU with the mean of the other IMUs instead of the mean of all IMUs, so the same value detects the same sensor error whatever the number of IMUs.
+- **The IMU fault thresholds moved from the EKF2 selector to the sensors module, and now refer to the full sensor error.**
+  `EKF2_SEL_IMU_RAT`, `EKF2_SEL_IMU_ANG`, `EKF2_SEL_IMU_ACC` and `EKF2_SEL_IMU_VEL` are renamed [SENS_IMU_INC_RAT](../advanced_config/parameter_reference.md#SENS_IMU_INC_RAT), [SENS_IMU_INC_ANG](../advanced_config/parameter_reference.md#SENS_IMU_INC_ANG), [SENS_IMU_INC_ACC](../advanced_config/parameter_reference.md#SENS_IMU_INC_ACC) and [SENS_IMU_INC_VEL](../advanced_config/parameter_reference.md#SENS_IMU_INC_VEL).
+  They now compare each IMU with the mean of the other IMUs instead of the mean of all IMUs, so the same value detects the same sensor error whatever the number of IMUs.
   The defaults are multiplied by 1.5, which keeps the behaviour with three IMUs.
-  Saved values are not migrated: multiply a tuned value by 2 with two IMUs, 1.5 with three and 1.33 with four to keep the previous behaviour.
+  Saved values are carried over to the new names but not rescaled: multiply a tuned value by 2 with two IMUs, 1.5 with three and 1.33 with four to keep the previous behaviour.
+  Boards with constrained flash are built without the check and its parameters, unless their configuration enables `CONFIG_SENSORS_IMU_INCONSISTENCY_CHECK`.
+- **The IMU fault status is logged in `sensors_status_imu`.**
+  `gyro_health` and `accel_health` of [SensorsStatusImu](../msg_docs/SensorsStatusImu.md) replace its `gyro_healthy` and `accel_healthy` flags, and the `gyro_fault_detected` and `accel_fault_detected` flags of [EstimatorSelectorStatus](../msg_docs/EstimatorSelectorStatus.md).
+  `gyro_accumulated_error_rad` and `accel_accumulated_error_m_s` replace `accumulated_gyro_error` and `accumulated_accel_error` of `EstimatorSelectorStatus`.
+  Log analysis that reads the old fields must use the new ones.
 - **Arming without a rally point is denied again when [RTL_TYPE](../advanced_config/parameter_reference.md#RTL_TYPE) is `5`.**
   PX4 v1.18 only warned.
   The new [COM_ARM_RTL_REQ](../advanced_config/parameter_reference.md#COM_ARM_RTL_REQ) sets the behaviour: `1` (the default) denies arming, `0` only warns as v1.18 did.
@@ -124,9 +130,10 @@ Please continue reading for [upgrade instructions](#upgrade-guide).
 - Return mode now stops in the cycle it is left, not one cycle later. Before, a precision landing selected right after Return was partly reset, and Return selected again after one cycle of Hold hovered in place instead of returning. ([PX4-Autopilot#29444](https://github.com/PX4/PX4-Autopilot/pull/29444))
 - If a mission-based Return cannot allocate its executor, it now flies directly to its destination, the mission landing point or Home, and tells the pilot "Return: cannot follow the mission; flying directly". Before, Return did nothing. ([PX4-Autopilot#29444](https://github.com/PX4/PX4-Autopilot/pull/29444))
 - Return no longer reports a stale VTOL landing approach in `rtl_status`, for example one found before an [RTL_TYPE](../advanced_config/parameter_reference.md#RTL_TYPE) change. With [MIS_TKO_LAND_REQ](../advanced_config/parameter_reference.md#MIS_TKO_LAND_REQ) = 5, a mission without a landing, uploaded or started in the air, can therefore now be rejected where it passed before. ([PX4-Autopilot#29444](https://github.com/PX4/PX4-Autopilot/pull/29444))
-- With [RTL_TYPE](../advanced_config/parameter_reference.md#RTL_TYPE) = 5 and no rally point, a fixed-wing vehicle now circles where Return started, whatever [RTL_LAND_DELAY](../advanced_config/parameter_reference.md#RTL_LAND_DELAY) is.
-  It used to land there when `RTL_LAND_DELAY` was not -1, with the altitude it was flying at as the ground altitude.
-  VTOLs and multicopters still follow `RTL_LAND_DELAY`.
+- With [RTL_TYPE](../advanced_config/parameter_reference.md#RTL_TYPE) = 5 and no rally point, Return now holds where it started, whatever [RTL_LAND_DELAY](../advanced_config/parameter_reference.md#RTL_LAND_DELAY) is, for every vehicle type.
+  It used to land there when `RTL_LAND_DELAY` was not -1, which is not an approved landing spot for this return type.
+  The pilot can take over.
+  The battery failsafe lands the vehicle only if [COM_LOW_BAT_ACT](../advanced_config/parameter_reference.md#COM_LOW_BAT_ACT) is set to an action that lands; the default only warns.
 - With [RTL_TYPE](../advanced_config/parameter_reference.md#RTL_TYPE) = 6, the check whether Home is within reach now includes the landing approach at Home for a VTOL in fixed-wing flight, as the Return and its remaining time estimate already did.
   Home can therefore drop out of reach at a different battery level than before.
 
@@ -238,6 +245,9 @@ Please continue reading for [upgrade instructions](#upgrade-guide).
 - The neural network controller (`mc_nn_control`) now rejects at load a model whose input or output shape does not match what the controller expects, checks the position, attitude and angular velocity observations each cycle for validity, age and finiteness, and reports a fault on a bad observation or a non-finite output instead of stopping one motor. ([PX4-Autopilot#28504](https://github.com/PX4/PX4-Autopilot/pull/28504))
 - The multicopter position controller now moves its stored fallback setpoint along with the current setpoint when the estimator resets its position, velocity or heading, so when the setpoint is unusable at the moment of a reset the controller no longer flies a fallback setpoint that is offset by the amount of the reset. ([PX4-Autopilot#28810](https://github.com/PX4/PX4-Autopilot/pull/28810))
 - [Follow Me](../flight_modes_mc/follow_me.md) no longer treats an [EKF2 instance switch](../advanced_config/tuning_the_ecl_ekf.md#running-multiple-ekf-instances) or a change of the local origin as a jump of the target while the mode is active. The vehicle holds its position until the next target position message and keeps its altitude instead of climbing or descending by the change in reference altitude. ([PX4-Autopilot#29029](https://github.com/PX4/PX4-Autopilot/pull/29029))
+- Added smart mission rejoin for multicopters ([MIS_ROUTE_JOIN](../advanced_config/parameter_reference.md#MIS_ROUTE_JOIN), off by default): starting or resuming Mission in flight joins the uploaded route near the vehicle instead of flying back to the current mission item.
+  It needs firmware built with the mission route cache; SITL builds include it.
+  See [Smart Mission Rejoin](../flight_modes_mc/mission.md#smart-mission-rejoin).
 
 ### VTOL
 

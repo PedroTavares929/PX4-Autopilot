@@ -90,7 +90,33 @@ Mission::on_activation()
 {
 	_need_mission_save = true;
 
+#if CONFIG_NAVIGATOR_FULL_MISSION_CACHE_SIZE > 0
+	// Without the join, Mission activates exactly as it does without the mission cache.
+	const bool route_join_enabled = routeJoinEnabled();
+
+	if (route_join_enabled) {
+		_global_pos_sub.update();
+		_vehicle_status_sub.update();
+		_land_detected_sub.update();
+		// Read an upload or a selection before the join: its own mission publish would replace them, as the
+		// mission topic keeps only its last message.
+		updateMavlinkMission();
+	}
+
+#endif // CONFIG_NAVIGATOR_FULL_MISSION_CACHE_SIZE
+
 	check_mission_valid(true);
+
+#if CONFIG_NAVIGATOR_FULL_MISSION_CACHE_SIZE > 0
+
+	if (route_join_enabled) {
+		// Restart before choosing where to join. MissionBase must not restart again after we pick a target.
+		checkMissionRestart();
+		_system_disarmed_while_inactive = false;
+		trySetRouteJoinOnActivation();
+	}
+
+#endif // CONFIG_NAVIGATOR_FULL_MISSION_CACHE_SIZE
 
 	MissionBase::on_activation();
 }
@@ -138,6 +164,10 @@ Mission::set_current_mission_index(int32_t index, bool reset_jump_counters)
 	if ((index == -1) || (index == _mission.current_seq)) {
 		// Keep the current mission item unchanged.
 		if (reset_jump_counters) {
+#if CONFIG_NAVIGATOR_FULL_MISSION_CACHE_SIZE > 0
+			resetJoinRouteState();
+			_active_jump_anchor = {};
+#endif // CONFIG_NAVIGATOR_FULL_MISSION_CACHE_SIZE
 			resetMissionJumpCounter();
 
 			// A reset can bring a finished mission back to a resumable state (mirrors
@@ -162,6 +192,12 @@ Mission::set_current_mission_index(int32_t index, bool reset_jump_counters)
 		resetMissionJumpCounter();
 	}
 
+#if CONFIG_NAVIGATOR_FULL_MISSION_CACHE_SIZE > 0
+	// A new selection cancels the pending join and the current DO_JUMP leg.
+	resetJoinRouteState();
+	_active_jump_anchor = {};
+#endif // CONFIG_NAVIGATOR_FULL_MISSION_CACHE_SIZE
+
 	_is_current_planned_mission_item_valid = true;
 
 	// we start from the first item so can reset the cache
@@ -185,6 +221,15 @@ Mission::set_current_mission_index(int32_t index, bool reset_jump_counters)
 
 bool Mission::setNextMissionItem()
 {
+#if CONFIG_NAVIGATOR_FULL_MISSION_CACHE_SIZE > 0
+
+	// A reached position ends the jump edge. goToNextItem() records the next one.
+	if (mission_item_contains_position(_mission_item)) {
+		_active_jump_anchor = {};
+	}
+
+#endif // CONFIG_NAVIGATOR_FULL_MISSION_CACHE_SIZE
+
 	return (goToNextItem() == PX4_OK);
 }
 
@@ -251,6 +296,12 @@ void Mission::setActiveMissionItems()
 			return;
 		}
 	}
+
+#if CONFIG_NAVIGATOR_FULL_MISSION_CACHE_SIZE > 0
+	// Swaps the loaded item for the branch-in waypoint, like handleTakeoff() for its climb. The join only loads position
+	// items, so it needs no position check, and it comes first so that a climb in place precedes the branch-in point.
+	handleJoinRoute(new_work_item_type, next_mission_items, num_found_items);
+#endif // CONFIG_NAVIGATOR_FULL_MISSION_CACHE_SIZE
 
 	if (mission_item_contains_position(_mission_item)) {
 
@@ -326,26 +377,9 @@ void Mission::setActiveMissionItems()
 		handleVtolTransition(new_work_item_type, next_mission_items, num_found_items);
 	}
 
-	// Only set the previous position item if the current one really changed
-	if ((_work_item_type != WorkItemType::WORK_ITEM_TYPE_MOVE_TO_LAND) &&
-	    (_work_item_type != WorkItemType::WORK_ITEM_TYPE_ALIGN_TO_LAND) &&
-	    !position_setpoint_equal(&pos_sp_triplet->current, &current_setpoint_copy)) {
-		pos_sp_triplet->previous = current_setpoint_copy;
-	}
+	updatePreviousSetpointIfChanged(current_setpoint_copy);
 
-	issue_command(_mission_item);
-
-	/* set current work item type */
-	_work_item_type = new_work_item_type;
-
-	reset_mission_item_reached();
-
-	if (_mission_type == MissionType::MISSION_TYPE_MISSION) {
-		set_mission_result();
-	}
-
-	publish_navigator_mission_item(); // for logging
-	_navigator->set_position_setpoint_triplet_updated();
+	activateWorkItem(new_work_item_type);
 }
 
 void Mission::handleTakeoff(WorkItemType &new_work_item_type, mission_item_s next_mission_items[],
