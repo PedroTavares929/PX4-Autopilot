@@ -253,9 +253,9 @@ The settings and underlying [geofence parameters](../advanced_config/parameter_r
 | Max Radius       | [GF_MAX_HOR_DIST](../advanced_config/parameter_reference.md#GF_MAX_HOR_DIST) | Horizontal radius of geofence cylinder. Geofence disabled if 0. |
 | Max Altitude     | [GF_MAX_VER_DIST](../advanced_config/parameter_reference.md#GF_MAX_VER_DIST) | Height of geofence cylinder. Geofence disabled if 0.            |
 
-::: info
-Setting `GF_ACTION` to terminate will kill the vehicle on a breach of the fence.
-Due to the inherent danger of this, this function is disabled using [CBRK_FLIGHTTERM](#CBRK_FLIGHTTERM), which needs to be reset to 0 to really shut down the system.
+::: warning
+Setting `GF_ACTION` to `Terminate` will kill the vehicle on a breach of the fence.
+The flight termination circuit breaker ([CBRK_FLIGHTTERM](#CBRK_FLIGHTTERM)) does not prevent this.
 :::
 
 When a breach ends, for example because the vehicle is back inside, PX4 reports `Emergency geofence breach ended`.
@@ -265,10 +265,9 @@ It ends once the vehicle is inside after you have switched to another mode or se
 
 The following settings also apply, but are not displayed in the QGC UI.
 
-| Setting                                                            | Parameter                                                                    | Description                                                                             |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| <a id="GF_SOURCE"></a>Geofence source                              | [GF_SOURCE](../advanced_config/parameter_reference.md#GF_SOURCE)             | Set whether position source is estimated global position or direct from the GPS device. |
-| <a id="CBRK_FLIGHTTERM"></a>Circuit breaker for flight termination | [CBRK_FLIGHTTERM](../advanced_config/parameter_reference.md#CBRK_FLIGHTTERM) | Enables/Disables flight termination action (disabled by default).                       |
+| Setting                               | Parameter                                                        | Description                                                                             |
+| ------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| <a id="GF_SOURCE"></a>Geofence source | [GF_SOURCE](../advanced_config/parameter_reference.md#GF_SOURCE) | Set whether position source is estimated global position or direct from the GPS device. |
 
 ### Contingency Geofence
 
@@ -390,7 +389,7 @@ In [Descend mode (FW)](../flight_modes_fw/descend.md), the vehicle first loiters
 VTOLs follow the fixed-wing behaviour above, unless configured to land in hover ([NAV_FORCE_VT](../advanced_config/parameter_reference.md#NAV_FORCE_VT)), in which case they instead first transition to hover and then follow the multicopter behaviour.
 
 <Badge type="tip" text="main (PX4 v2.0)" />You can set [COM_POS_FS_ACT](#COM_POS_FS_ACT) to `Terminate` to engage [Flight termination](#act_term) instead of Descend mode.
-This is is intended for unpiloted vehicles that carry a parachute.
+This is intended for unpiloted vehicles that carry a parachute.
 
 The relevant parameters are:
 
