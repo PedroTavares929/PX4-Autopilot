@@ -1,17 +1,10 @@
+---
+latestVersion: banner
+---
+
 # PX4-Autopilot Main Release Notes
 
 <Badge type="danger" text="Alpha" />
-
-<script setup>
-import { useData } from 'vitepress'
-const { site } = useData();
-</script>
-
-<div v-if="site.title !== 'PX4 Guide (main)'">
-  <div class="custom-block danger">
-    <p class="custom-block-title">This page is on a release branch, and hence probably out of date. <a href="https://docs.px4.io/main/en/releases/main" target="_self">See the latest version</a>.</p>
-  </div>
-</div>
 
 This contains changes to the PX4 `main` branch that are not included in the next release ([PX4 v1.18](../releases/1.18.md)).
 
@@ -153,6 +146,10 @@ Please continue reading for [upgrade instructions](#upgrade-guide).
   `OPTICAL_FLOW_RAD` samples are now stamped with the sensor's `time_usec` instead of their arrival time if the sensor answers `TIMESYNC`.
   If you tuned [SENS_FLOW0_DELAY](../advanced_config/parameter_reference.md#SENS_FLOW0_DELAY) (previously `EKF2_OF_DELAY`) for such a sensor, subtract the transport latency.
   See [Optical Flow > Measurement Delay](../sensor/optical_flow.md#measurement-delay). ([PX4-Autopilot#30060](https://github.com/PX4/PX4-Autopilot/pull/30060))
+- **Reconfigure AFBR-S50 rangefinder rate and range settings.**
+  `SENS_AFBR_S_RATE`, `SENS_AFBR_L_RATE`, `SENS_AFBR_THRESH` and `SENS_AFBR_HYSTER` are removed with the distance-based range switching, and are not migrated.
+  Rate and dual frequency mode are now set per module by [SENS_AFBR_PROF](../advanced_config/parameter_reference.md#SENS_AFBR_PROF), or explicitly with [SENS_AFBR_RATE](../advanced_config/parameter_reference.md#SENS_AFBR_RATE) and [SENS_AFBR_DFM](../advanced_config/parameter_reference.md#SENS_AFBR_DFM).
+  ([PX4-Autopilot#28454](https://github.com/PX4/PX4-Autopilot/pull/28454))
 
 ## Other changes
 
@@ -252,6 +249,7 @@ Please continue reading for [upgrade instructions](#upgrade-guide).
 
 - jMAVSim has been removed in favour of [SIH](../sim_sih/index.md) with the [Hawkeye](../sim_hawkeye/index.md) visualizer. See the [Upgrade Guide](#upgrade-guide).
 - SIH can simulate up to three IMUs, each with its own noise, to test IMU redundancy and failover: set [SIH_IMU_COUNT](../advanced_config/parameter_reference.md#SIH_IMU_COUNT) (default `1`). See [SIH > Multiple IMUs](../sim_sih/index.md#multiple-imus). ([PX4-Autopilot#30086](https://github.com/PX4/PX4-Autopilot/pull/30086))
+- SIH can load the terrain elevation from a GeoTIFF file, set with the `PX4_SIH_TERRAIN` environment variable (rovers are not supported). The `terrain_alt` field of `vehicle_global_position_groundtruth` is now the terrain altitude, instead of the vehicle's height above its start position, also on flat ground. See [SIH > Terrain Elevation (DEM)](../sim_sih/index.md#terrain). ([PX4-Autopilot#29619](https://github.com/PX4/PX4-Autopilot/pull/29619))
 - Gazebo: the GNSS failure injection commands (`failure gps off`, `stuck` and `wrong`) now apply to the NavSat data published by the gz bridge, consistent with the other simulator paths. ([PX4-Autopilot#28398](https://github.com/PX4/PX4-Autopilot/pull/28398))
 
 ### Debug & Logging
@@ -325,6 +323,9 @@ Please continue reading for [upgrade instructions](#upgrade-guide).
 
 ### Fixed-wing
 
+- Added `RTL_TYPE=7` for fixed-wings with the mission route cache: as on [multicopters](#multi-rotor), Return follows the uploaded route to a rally point, the mission landing or Home.
+  A fixed-wing circles around a rally point or Home instead of stopping above it, and flies some extra route to avoid a U-turn ([MIS_FW_UTURN_PEN](../advanced_config/parameter_reference.md#MIS_FW_UTURN_PEN)).
+  See [Route-Following Return](../concept/mission_route_planning.md#route-following-fixed-wing).
 - TECS underspeed protection now starts at the minimum airspeed ([FW_AIRSPD_MIN](../advanced_config/parameter_reference.md#FW_AIRSPD_MIN)) and is fully active at 90% of it, or halfway to [FW_AIRSPD_STALL](../advanced_config/parameter_reference.md#FW_AIRSPD_STALL) if that is higher. Previously it only started 15% of trim airspeed below the minimum airspeed. The roll angle is limited towards 20° (or [FW_R_LIM](../advanced_config/parameter_reference.md#FW_R_LIM) if lower) while undersped, and the altitude reference is reset to avoid a pitch-up on recovery. ([PX4-Autopilot#26859](https://github.com/PX4/PX4-Autopilot/pull/26859))
 - Fixed-wing course control now maps the course setpoint to a heading using the [true airspeed](../config_fw/airspeed_scale_handling.md#airspeed-in-px4) setpoint, so the wind triangle against the estimated wind is also correct at altitude. Previously it used the equivalent airspeed setpoint, which at 3000m and 15m/s airspeed pointed the heading about 7° too far into a 10m/s crosswind and left the vehicle a few metres upwind of its track. ([PX4-Autopilot#29567](https://github.com/PX4/PX4-Autopilot/pull/29567))
 
